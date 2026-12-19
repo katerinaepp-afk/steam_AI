@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="el"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Έξυπνες Διαβάσεις και Φανάρια: Πώς «βλέπει» η ΤΝ τον δρόμο;</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+  <style>
+    /* Βασική τυπογραφία & φωτεινό εκπαιδευτικό φόντο */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+
+    /* Διάταξη 2 στηλών (1.15fr : 0.85fr σε desktop, 1 στήλη σε κινητά/tablet) */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .main-layout {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      }
+    }
+
+    /* Πλέγμα πόλης 5×5 */
+    #cityGrid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+
+    .city-tile {
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      user-select: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .tile-sidewalk {
+      background-color: #cbd5e1;
+      background-image:
+        linear-gradient(to right, rgba(71, 85, 105, 0.35) 1.5px, transparent 1.5px),
+        linear-gradient(to bottom, rgba(71, 85, 105, 0.35) 1.5px, transparent 1.5px),
+        linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(100, 116, 139, 0.12));
+      background-size: 24px 24px, 24px 24px, 100% 100%;
+      border-color: #94a3b8;
+    }
+
+    .tile-landmark {
+      background: #fef9c3;
+      border: 2.5px solid #eab308;
+    }
+
+    .tile-park {
+      background: #dcfce7;
+      border: 2.5px solid #22c55e;
+    }
+
+    .tile-road {
+      background: #334155;
+      border-color: #1e293b;
+    }
+
+    .tile-road-h::after {
+      content: "";
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: 50%;
+      border-top: 3px dashed rgba(248, 250, 252, 0.65);
+      pointer-events: none;
+    }
+
+    .tile-road-v::before {
+      content: "";
+      position: absolute;
+      top: 8%;
+      bottom: 8%;
+      left: 50%;
+      border-left: 3px dashed rgba(248, 250, 252, 0.65);
+      pointer-events: none;
+    }
+
+    .tile-intersection {
+      background: #1e293b;
+      border: 2.5px solid #f59e0b;
+    }
+
+    .tile-crosswalk {
+      background-color: #334155;
+      border: 2.5px solid #e2e8f0;
+    }
+
+    .crosswalk-h {
+      background-image: repeating-linear-gradient(
+        0deg,
+        #f8fafc 0px,
+        #f8fafc 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+
+    .crosswalk-v {
+      background-image: repeating-linear-gradient(
+        90deg,
+        #f8fafc 0px,
+        #f8fafc 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+
+    .tile-shadow-overlay {
+      box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.42);
+      border-color: #f59e0b !important;
+      border-style: dashed !important;
+    }
+
+    .tile-selected-ring {
+      box-shadow: 0 0 0 3px #2563eb inset;
+    }
+
+    /* Οθόνη LED 5×5 micro:bit */
+    .microbit-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 9px);
+      gap: 3px;
+      background: #020617;
+      padding: 8px;
+      border-radius: 10px;
+      border: 2px solid #475569;
+    }
+
+    .led-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #1e293b;
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .led-green { background: #34d399; box-shadow: 0 0 6px #34d399; }
+    .led-amber { background: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
+    .led-red { background: #f43f5e; box-shadow: 0 0 6px #f43f5e; }
+
+    /* Κουμπιά 3D Bee-Bot */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.18);
+    }
+    .btn-3d:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Οκτάγωνο σήμα ΣΤΟΠ */
+
+    .mini-signal {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      z-index: 12;
+    }
+    .mini-bulb {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #334155;
+    }
+    .mini-bulb.on-red { background: #f43f5e; box-shadow: 0 0 5px #f43f5e; }
+    .mini-bulb.on-amber { background: #fbbf24; box-shadow: 0 0 5px #fbbf24; }
+    .mini-bulb.on-green { background: #34d399; box-shadow: 0 0 5px #34d399; }
+
+    .stop-octagon {
+      clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+    }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.absolute{position:absolute}.relative{position:relative}.left-1{left:0.25rem}.top-0\.5{top:0.125rem}.z-10{z-index:10}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.mb-2\.5{margin-bottom:0.625rem}.mb-3{margin-bottom:0.75rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2\.5{margin-top:0.625rem}.mt-3{margin-top:0.75rem}.block{display:block}.inline-block{display:inline-block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-11{height:2.75rem}.h-12{height:3rem}.h-3{height:0.75rem}.h-3\.5{height:0.875rem}.h-\[86\%\]{height:86%}.min-h-\[56px\]{min-height:56px}.w-11{width:2.75rem}.w-12{width:3rem}.w-3{width:0.75rem}.w-3\.5{width:0.875rem}.w-\[86\%\]{width:86%}.max-w-7xl{max-width:80rem}.flex-1{flex:1 1 0%}.flex-shrink-0{flex-shrink:0}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.grid-cols-\[24px_1fr\]{grid-template-columns:24px 1fr}.grid-cols-\[24px_repeat\(5\2c 1fr\)\]{grid-template-columns:24px repeat(5,1fr)}.grid-rows-5{grid-template-rows:repeat(5, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.items-stretch{align-items:stretch}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.justify-items-center{justify-items:center}.gap-0\.5{gap:0.125rem}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-sm{border-radius:0.125rem}.rounded-xl{border-radius:0.75rem}.rounded{border-radius:0.25rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-dashed{border-style:dashed}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-amber-700{--tw-border-opacity:1;border-color:rgb(180 83 9 / var(--tw-border-opacity, 1))}.border-blue-200{--tw-border-opacity:1;border-color:rgb(191 219 254 / var(--tw-border-opacity, 1))}.border-blue-800{--tw-border-opacity:1;border-color:rgb(30 64 175 / var(--tw-border-opacity, 1))}.border-emerald-700{--tw-border-opacity:1;border-color:rgb(4 120 87 / var(--tw-border-opacity, 1))}.border-emerald-800{--tw-border-opacity:1;border-color:rgb(6 95 70 / var(--tw-border-opacity, 1))}.border-indigo-800{--tw-border-opacity:1;border-color:rgb(55 48 163 / var(--tw-border-opacity, 1))}.border-rose-300{--tw-border-opacity:1;border-color:rgb(253 164 175 / var(--tw-border-opacity, 1))}.border-sky-300{--tw-border-opacity:1;border-color:rgb(125 211 252 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.border-slate-400{--tw-border-opacity:1;border-color:rgb(148 163 184 / var(--tw-border-opacity, 1))}.border-slate-700{--tw-border-opacity:1;border-color:rgb(51 65 85 / var(--tw-border-opacity, 1))}.border-teal-800{--tw-border-opacity:1;border-color:rgb(17 94 89 / var(--tw-border-opacity, 1))}.border-white{--tw-border-opacity:1;border-color:rgb(255 255 255 / var(--tw-border-opacity, 1))}.border-white\/20{border-color:rgb(255 255 255 / 0.2)}.border-blue-900{--tw-border-opacity:1;border-color:rgb(30 58 138 / var(--tw-border-opacity, 1))}.border-emerald-300{--tw-border-opacity:1;border-color:rgb(110 231 183 / var(--tw-border-opacity, 1))}.bg-amber-100{--tw-bg-opacity:1;background-color:rgb(254 243 199 / var(--tw-bg-opacity, 1))}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11 / var(--tw-bg-opacity, 1))}.bg-blue-50{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.bg-emerald-600{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.bg-indigo-600{--tw-bg-opacity:1;background-color:rgb(79 70 229 / var(--tw-bg-opacity, 1))}.bg-rose-50{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.bg-rose-600{--tw-bg-opacity:1;background-color:rgb(225 29 72 / var(--tw-bg-opacity, 1))}.bg-sky-100{--tw-bg-opacity:1;background-color:rgb(224 242 254 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-slate-700{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-teal-600{--tw-bg-opacity:1;background-color:rgb(13 148 136 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-blue-700{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-slate-900\/90{background-color:rgb(15 23 42 / 0.9)}.bg-white\/95{background-color:rgb(255 255 255 / 0.95)}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-5{padding-top:1.25rem;padding-bottom:1.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.text-left{text-align:left}.text-center{text-align:center}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-\[9px\]{font-size:9px}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.italic{font-style:italic}.leading-none{line-height:1}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15 / var(--tw-text-opacity, 1))}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-blue-950{--tw-text-opacity:1;color:rgb(23 37 84 / var(--tw-text-opacity, 1))}.text-indigo-700{--tw-text-opacity:1;color:rgb(67 56 202 / var(--tw-text-opacity, 1))}.text-rose-800{--tw-text-opacity:1;color:rgb(159 18 57 / var(--tw-text-opacity, 1))}.text-sky-900{--tw-text-opacity:1;color:rgb(12 74 110 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-emerald-950{--tw-text-opacity:1;color:rgb(2 44 34 / var(--tw-text-opacity, 1))}.text-slate-200{--tw-text-opacity:1;color:rgb(226 232 240 / var(--tw-text-opacity, 1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-90{opacity:0.9}.opacity-75{opacity:0.75}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.drop-shadow-md{--tw-drop-shadow:drop-shadow(0 4px 3px rgb(0 0 0 / 0.07)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.06));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:bg-amber-600:hover{--tw-bg-opacity:1;background-color:rgb(217 119 6 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-700:hover{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-700:hover{--tw-bg-opacity:1;background-color:rgb(4 120 87 / var(--tw-bg-opacity, 1))}.hover\:bg-indigo-700:hover{--tw-bg-opacity:1;background-color:rgb(67 56 202 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-100:hover{--tw-bg-opacity:1;background-color:rgb(255 228 230 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.hover\:bg-teal-700:hover{--tw-bg-opacity:1;background-color:rgb(15 118 110 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}@media (min-width: 640px){.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:p-3{padding:0.75rem}.sm\:p-5{padding:1.25rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}</style></head>
+<body class="antialiased">
+
+  <!-- Κεφαλίδα -->
+  <header class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap gap-2 mb-1">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+            Γ΄–Δ΄ Δημοτικού • ΚαΣΜα (UDL)
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-100 text-sky-900 border border-sky-300">
+            Πλέγμα 5×5 • Έξυπνες Διαβάσεις
+          </span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          Έξυπνες Διαβάσεις και Φανάρια: Πώς «βλέπει» η ΤΝ τον δρόμο;
+        </h1>
+        <p class="text-sm text-slate-600">
+          Επίλεξε ήρωα (<strong>Έκτορας</strong> ή <strong>Νεφέλη</strong>), έλεγξε τα φανάρια σε κάθε <strong>διάβαση</strong> και προγραμμάτισε την ασφαλή διαδρομή.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="btnSoundToggle" type="button" class="btn-3d px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300" aria-pressed="true">
+          🔊 Ήχος: Ενεργός
+        </button>
+        <button id="btnSpeakToggle" type="button" class="btn-3d px-3.5 py-2 rounded-xl text-sm font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300" aria-pressed="true">
+          🗣️ Εκφώνηση: Ενεργή
+        </button>
+        <button id="btnSpeakNow" type="button" class="btn-3d px-3.5 py-2 rounded-xl text-sm font-bold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300">
+          ▶ Άκουσε
+        </button>
+        <button id="btnDownloadHtml" type="button" class="btn-3d px-3.5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700">
+          💾 Λήψη index.html
+        </button>
+        <div id="speechDiagNote" class="w-full text-right text-[11px] font-semibold text-slate-500"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5">
+    <div class="main-layout">
+
+      <!-- ΑΡΙΣΤΕΡΗ ΣΤΗΛΗ: Πλέγμα Πόλης 5×5 + Μπάρα Ανατροφοδότησης + Υπόμνημα -->
+      <section class="space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-lg font-black text-slate-900">Πλέγμα Πόλης 5×5</h2>
+              <p class="text-xs sm:text-sm text-slate-600">
+                Ήρωας: <strong id="heroGridName" class="text-indigo-700">Έκτορας</strong> •
+                Θέση: <strong id="posLabel" class="text-slate-900">(0, 0)</strong> •
+                Κατεύθυνση: <strong id="dirLabel" class="text-blue-700">Ανατολή →</strong>
+              </p>
+            </div>
+            <button id="btnReset" type="button" class="btn-3d px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300">
+              ↺ Επαναφορά
+            </button>
+          </div>
+
+          <div class="bg-slate-200 border-2 border-slate-300 rounded-2xl p-2.5 sm:p-3">
+            <div class="grid grid-cols-[24px_repeat(5,1fr)] gap-1.5 text-center text-[11px] font-extrabold text-slate-600 mb-1">
+              <span></span>
+              <span>x=0</span><span>x=1</span><span>x=2</span><span>x=3</span><span>x=4</span>
+            </div>
+            <div class="grid grid-cols-[24px_1fr] gap-1.5 items-stretch">
+              <div class="grid grid-rows-5 gap-1.5 items-center justify-items-center text-[11px] font-extrabold text-slate-600">
+                <span>y=0</span><span>y=1</span><span>y=2</span><span>y=3</span><span>y=4</span>
+              </div>
+              <div id="cityGrid" role="grid" aria-label="Πλέγμα πόλης 5 επί 5"><div class="city-tile tile-landmark" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">0,0</span><div class="relative z-10 w-[86%] h-[86%] flex items-center justify-center drop-shadow-md"><svg viewBox="0 0 100 100" width="100%" height="100%" aria-label="Αγόρι (Έκτορας)">
+            <g transform="translate(50,50) rotate(90) translate(-50,-50)"><circle cx="50" cy="50" r="46" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4"></circle><polygon points="50,0 38,14 62,14" fill="#2563eb" stroke="#fff" stroke-width="1.8"></polygon></g>
+            <rect x="39" y="64" width="9" height="22" rx="3.5" fill="#334155"></rect>
+            <rect x="52" y="64" width="9" height="22" rx="3.5" fill="#334155"></rect>
+            <rect x="36" y="43" width="28" height="23" rx="6" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.8"></rect>
+            <circle cx="50" cy="31" r="12.5" fill="#fde68a" stroke="#b45309" stroke-width="1.6"></circle>
+            <path d="M35,32 C35,18 65,18 65,32 C61,26 39,26 35,32 Z" fill="#b45309"></path>
+            <circle cx="45.5" cy="31" r="1.7" fill="#0f172a"></circle>
+            <circle cx="54.5" cy="31" r="1.7" fill="#0f172a"></circle>
+            <path d="M45.5,36 Q50,40.5 54.5,36" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"></path>
+          </svg></div></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">1,0</span></div><div class="city-tile tile-road tile-road-v" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">2,0</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm">Δρόμος</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">3,0</span></div><div class="city-tile tile-landmark" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">4,0</span><div><svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="10" y="24" width="44" height="30" rx="3" fill="#fed7aa" stroke="#c2410c" stroke-width="2"></rect><rect x="8" y="16" width="48" height="10" rx="3" fill="#f97316"></rect></svg></div><span class="relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm">Φούρνος</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">0,1</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">1,1</span></div><div class="city-tile tile-crosswalk crosswalk-v tile-selected-ring" role="gridcell" style="cursor: pointer;"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">2,1</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-extrabold shadow">🟢 Διάβαση</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">3,1</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">4,1</span></div><div class="city-tile tile-road tile-road-h" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">0,2</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm">Δρόμος</span></div><div class="city-tile tile-crosswalk crosswalk-h" role="gridcell" style="cursor: pointer;"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">1,2</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-extrabold shadow">🟢 Διάβαση</span></div><div class="city-tile tile-intersection" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">2,2</span></div><div class="city-tile tile-crosswalk crosswalk-h" role="gridcell" style="cursor: pointer;"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">3,2</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-extrabold shadow">🟢 Διάβαση</span></div><div class="city-tile tile-road tile-road-h" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">4,2</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm">Δρόμος</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">0,3</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">1,3</span></div><div class="city-tile tile-crosswalk crosswalk-v" role="gridcell" style="cursor: pointer;"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">2,3</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-extrabold shadow">🟢 Διάβαση</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">3,3</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">4,3</span></div><div class="city-tile tile-park" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">0,4</span><div><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="28" y="38" width="8" height="18" rx="2" fill="#92400e"></rect><circle cx="32" cy="26" r="15" fill="#22c55e" stroke="#15803d" stroke-width="2"></circle></svg></div><span class="relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm">Πάρκο</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">1,4</span></div><div class="city-tile tile-road tile-road-v" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-200">2,4</span><span class="relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm">Δρόμος</span></div><div class="city-tile tile-sidewalk" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">3,4</span></div><div class="city-tile tile-landmark" role="gridcell"><span class="absolute top-0.5 left-1 text-[9px] font-bold opacity-75 text-slate-600">4,4</span><div><svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="8" y="26" width="48" height="28" rx="2" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"></rect><polygon points="6,26 32,12 58,26" fill="#1e40af"></polygon></svg></div><span class="relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm">Σχολείο</span></div></div>
+            </div>
+          </div>
+
+          <!-- Μπάρα ανατροφοδότησης (#statusBanner) με οκτάγωνο σήμα ΣΤΟΠ (#stopBadge) -->
+          <div id="statusBanner" class="mt-3 rounded-2xl p-3.5 bg-slate-900 text-white border-2 border-slate-700 flex items-center gap-3 transition-colors" role="status" aria-live="polite">
+            <div id="stopBadge" class="hidden stop-octagon w-12 h-12 flex-shrink-0 bg-rose-600 border-2 border-white flex items-center justify-center font-black text-xs tracking-wider shadow">
+              STOP
+            </div>
+            <div id="statusIcon" class="text-xl leading-none flex-shrink-0">💡</div>
+            <div class="flex-1 text-xs sm:text-sm font-bold leading-snug">
+              <span id="statusText">Διάλεξε ήρωα, φτιάξε τη διαδρομή σου και πάτησε «Εκτέλεση Όλων» ή «Βήμα-Βήμα».</span>
+            </div>
+          </div>
+
+          <!-- Υπόμνημα χάρτη -->
+          <div class="mt-3 flex flex-wrap gap-2 text-xs font-bold text-slate-700">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300">
+              <span class="w-3 h-3 rounded-sm bg-slate-700 inline-block"></span> Δρόμος
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300">
+              <span class="w-3 h-3 rounded-sm inline-block border border-slate-400" style="background:repeating-linear-gradient(90deg,#fff 0 3px,#334155 3px 6px);"></span> Διάβαση
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300">
+              🟢 Πράσινο
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300">
+              🟠 Πορτοκαλί
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300">
+              🔴 Κόκκινο
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ΔΕΞΙΑ ΣΤΗΛΗ: Ήρωας, Αποστολές, Teachable Machine/micro:bit, Χειριστήρια Bee-Bot -->
+      <section class="space-y-4">
+
+        <!-- Επιλογέας Ήρωα -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Επιλογή Ήρωα</div>
+          <h2 class="text-base font-black text-slate-900 mb-2.5">Αγόρι (Έκτορας) ή Κορίτσι (Νεφέλη)</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" data-hero="boy" class="btn-3d p-2.5 rounded-xl border-2 flex items-center gap-3 text-left bg-indigo-600 text-white border-indigo-800">
+              <div id="avatarBoyPreview" class="w-11 h-11 rounded-lg bg-white border border-slate-200 flex-shrink-0 flex items-center justify-center"><svg viewBox="0 0 100 100" width="100%" height="100%" aria-label="Αγόρι (Έκτορας)">
+            
+            <rect x="39" y="64" width="9" height="22" rx="3.5" fill="#334155"></rect>
+            <rect x="52" y="64" width="9" height="22" rx="3.5" fill="#334155"></rect>
+            <rect x="36" y="43" width="28" height="23" rx="6" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.8"></rect>
+            <circle cx="50" cy="31" r="12.5" fill="#fde68a" stroke="#b45309" stroke-width="1.6"></circle>
+            <path d="M35,32 C35,18 65,18 65,32 C61,26 39,26 35,32 Z" fill="#b45309"></path>
+            <circle cx="45.5" cy="31" r="1.7" fill="#0f172a"></circle>
+            <circle cx="54.5" cy="31" r="1.7" fill="#0f172a"></circle>
+            <path d="M45.5,36 Q50,40.5 54.5,36" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"></path>
+          </svg></div>
+              <span class="text-sm font-black">Αγόρι (Έκτορας)</span>
+            </button>
+            <button type="button" data-hero="girl" class="btn-3d p-2.5 rounded-xl border-2 flex items-center gap-3 text-left bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100">
+              <div id="avatarGirlPreview" class="w-11 h-11 rounded-lg bg-white border border-slate-200 flex-shrink-0 flex items-center justify-center"><svg viewBox="0 0 100 100" width="100%" height="100%" aria-label="Κορίτσι (Νεφέλη)">
+            
+            <rect x="39" y="64" width="9" height="22" rx="3.5" fill="#7c3aed"></rect>
+            <rect x="52" y="64" width="9" height="22" rx="3.5" fill="#7c3aed"></rect>
+            <rect x="36" y="43" width="28" height="23" rx="6" fill="#0d9488" stroke="#115e59" stroke-width="1.8"></rect>
+            <circle cx="50" cy="31" r="12.5" fill="#fde68a" stroke="#b45309" stroke-width="1.6"></circle>
+            <path d="M34,34 C34,17 66,17 66,34 C66,42 62,46 58,46 C59,38 56,28 50,28 C44,28 41,38 42,46 C38,46 34,42 34,34 Z" fill="#78350f"></path>
+            <circle cx="45.5" cy="31" r="1.7" fill="#0f172a"></circle>
+            <circle cx="54.5" cy="31" r="1.7" fill="#0f172a"></circle>
+            <path d="M45.5,36 Q50,40.5 54.5,36" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"></path>
+          </svg></div>
+              <span class="text-sm font-black">Κορίτσι (Νεφέλη)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Κάρτα Αποστολών -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Ενεργή Αποστολή • <span id="missionHeroBadge" class="text-indigo-700">Έκτορας</span>
+              </div>
+              <h2 id="missionTitle" class="text-base font-black text-slate-900">Αποστολή 1: Πράσινη Διάβαση</h2>
+            </div>
+          </div>
+          <div id="missionButtons" class="flex flex-wrap gap-1.5 mb-2.5" role="group" aria-label="Επιλογή αποστολής"><button type="button" class="btn-3d px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-blue-700 text-white border-blue-900">Αποστολή 1</button><button type="button" class="btn-3d px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100">Αποστολή 2</button><button type="button" class="btn-3d px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100">Αποστολή 3</button><button type="button" class="btn-3d px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100">Ελεύθερη Περιήγηση</button></div>
+          <p id="missionDesc" class="text-xs sm:text-sm text-blue-950 bg-blue-50 border border-blue-200 rounded-xl p-3">Ξεκίνα από το Σπίτι (0,0) και φτάσε στο Σχολείο (4,4) περνώντας από Ελεύθερη διάβαση με ΠΡΑΣΙΝΟ φανάρι.</p>
+        </div>
+
+        <!-- Κάρτα Teachable Machine & micro:bit LED 5×5 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Ενεργή διάβαση: <span id="activeCrosswalkLabel" class="text-blue-700">(2,1)</span>
+              </div>
+              <h2 class="text-base font-black text-slate-900">Teachable Machine &amp; micro:bit</h2>
+            </div>
+
+            <div class="bg-slate-900 text-white rounded-xl px-3 py-2 flex items-center gap-3 border border-slate-700">
+              <div id="microbitMatrix" class="microbit-grid" title="Οθόνη LED 5×5 micro:bit" aria-hidden="true"><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot led-green"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot led-green"></span><span class="led-dot"></span><span class="led-dot led-green"></span><span class="led-dot"></span><span class="led-dot led-green"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot led-green"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span><span class="led-dot"></span></div>
+              <div class="flex flex-col gap-1" aria-hidden="true">
+                <span id="lightRed" class="w-3.5 h-3.5 rounded-full border border-white/20" style="background: rgb(59, 10, 20); box-shadow: none;"></span>
+                <span id="lightAmber" class="w-3.5 h-3.5 rounded-full border border-white/20" style="background: rgb(66, 32, 6); box-shadow: none;"></span>
+                <span id="lightGreen" class="w-3.5 h-3.5 rounded-full border border-white/20" style="background: rgb(52, 211, 153); box-shadow: rgb(52, 211, 153) 0px 0px 8px;"></span>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase font-bold text-slate-400">micro:bit</div>
+                <div id="trafficStateText" class="text-xs font-black" style="color: rgb(52, 211, 153);">ΠΡΑΣΙΝΟ</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2.5" role="group" aria-label="Κλάσεις Teachable Machine">
+            <button type="button" data-ai="pedestrian" class="btn-3d p-2.5 rounded-xl border-2 text-left text-xs font-extrabold bg-emerald-600 text-white border-emerald-800">
+              🚶 Ελεύθερη διάβαση
+              <span class="block text-[10px] font-semibold opacity-90 mt-0.5">Πράσινο • ✓ • 98%</span>
+            </button>
+            <button type="button" data-ai="empty" class="btn-3d p-2.5 rounded-xl border-2 text-left text-xs font-extrabold bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100">
+              🚗 Όχημα / Κίνδυνος στη διάβαση
+              <span class="block text-[10px] font-semibold opacity-90 mt-0.5">Κόκκινο • X • 96%</span>
+            </button>
+            <button type="button" data-ai="shadow" class="btn-3d p-2.5 rounded-xl border-2 text-left text-xs font-extrabold bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100">
+              🌑 Σκιά / Εμπόδιο στη διάβαση
+              <span class="block text-[10px] font-semibold opacity-90 mt-0.5">Πορτοκαλί • ! • 54%</span>
+            </button>
+          </div>
+
+          <div id="aiExplanationBox" class="rounded-xl p-2.5 text-xs font-semibold border bg-emerald-50 border-emerald-300 text-emerald-950">Ελεύθερη διάβαση (98%). Το micro:bit δείχνει ✓ — ασφαλής διέλευση.</div>
+        </div>
+
+        <!-- Χειριστήρια Bee-Bot & Ουρά Εντολών -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-base font-black text-slate-900">Χειριστήρια Bee-Bot</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-100 border border-slate-300 text-slate-700">
+              Εντολές: <span id="queueCount">0</span>/20
+            </span>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" data-cmd="forward" class="btn-3d py-3 px-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white border-2 border-blue-800 flex flex-col items-center gap-0.5">
+              <span class="text-xl leading-none">↑</span>
+              <span class="text-[11px] font-extrabold">Μπροστά</span>
+            </button>
+            <button type="button" data-cmd="left" class="btn-3d py-3 px-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white border-2 border-amber-700 flex flex-col items-center gap-0.5">
+              <span class="text-xl leading-none">↺</span>
+              <span class="text-[11px] font-extrabold">Αριστερά</span>
+            </button>
+            <button type="button" data-cmd="right" class="btn-3d py-3 px-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white border-2 border-amber-700 flex flex-col items-center gap-0.5">
+              <span class="text-xl leading-none">↻</span>
+              <span class="text-[11px] font-extrabold">Δεξιά</span>
+            </button>
+            <button type="button" data-cmd="pause" class="btn-3d py-3 px-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border-2 border-indigo-800 flex flex-col items-center gap-0.5">
+              <span class="text-xl leading-none">⏸</span>
+              <span class="text-[11px] font-extrabold">Παύση/Έλεγχος</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-2.5">
+            <button id="btnRunStep" type="button" class="btn-3d py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white border-2 border-teal-800 text-xs font-extrabold" disabled="">
+              ⏭ Βήμα-Βήμα
+            </button>
+            <button id="btnRunAll" type="button" class="btn-3d py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border-2 border-emerald-800 text-xs font-extrabold" disabled="">
+              ▶ Εκτέλεση Όλων
+            </button>
+            <button id="btnClear" type="button" class="btn-3d py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border-2 border-rose-300 text-xs font-extrabold" disabled="">
+              🗑 Καθαρισμός
+            </button>
+          </div>
+
+          <div class="mt-3 text-[11px] font-bold text-slate-500">
+            Ουρά εντολών (πάτησε μία εντολή για να τη διαγράψεις):
+          </div>
+          <div id="commandQueue" class="min-h-[56px] mt-1 p-2 rounded-xl bg-slate-50 border-2 border-dashed border-slate-300 flex flex-wrap items-center gap-1.5" aria-live="polite"><span class="text-xs text-slate-400 italic">Η ουρά εντολών είναι άδεια.</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const HERO_PROFILES = {
+          boy: { id: 'boy', name: 'Αγόρι (Έκτορας)', shortName: 'τον Έκτορα', firstName: 'Έκτορας' },
+          girl: { id: 'girl', name: 'Κορίτσι (Νεφέλη)', shortName: 'τη Νεφέλη', firstName: 'Νεφέλη' }
+        };
+
+        const DIRECTIONS = [
+          { id: 0, label: 'Βορράς ↑', dx: 0, dy: -1, angle: 0 },
+          { id: 1, label: 'Ανατολή →', dx: 1, dy: 0, angle: 90 },
+          { id: 2, label: 'Νότος ↓', dx: 0, dy: 1, angle: 180 },
+          { id: 3, label: 'Δύση ←', dx: -1, dy: 0, angle: -90 }
+        ];
+
+        const COMMAND_META = {
+          forward: { icon: '↑', label: 'Μπροστά', cls: 'bg-blue-100 border-blue-300 text-blue-900' },
+          left: { icon: '↺', label: 'Αριστερά', cls: 'bg-amber-100 border-amber-300 text-amber-900' },
+          right: { icon: '↻', label: 'Δεξιά', cls: 'bg-amber-100 border-amber-300 text-amber-900' },
+          pause: { icon: '⏸', label: 'Παύση/Έλεγχος', cls: 'bg-indigo-100 border-indigo-300 text-indigo-900' }
+        };
+
+        const MICROBIT_PATTERNS = {
+          green: [
+            [0, 0, 0, 0, 1],
+            [0, 0, 0, 1, 0],
+            [1, 0, 1, 0, 0],
+            [0, 1, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          amber: [
+            [0, 0, 1, 0, 0],
+            [0, 0, 1, 0, 0],
+            [0, 0, 1, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 1, 0, 0]
+          ],
+          red: [
+            [1, 0, 0, 0, 1],
+            [0, 1, 0, 1, 0],
+            [0, 0, 1, 0, 0],
+            [0, 1, 0, 1, 0],
+            [1, 0, 0, 0, 1]
+          ]
+        };
+
+        const AI_SCENARIOS = {
+          pedestrian: {
+            key: 'pedestrian',
+            title: 'Ελεύθερη διάβαση (98%)',
+            light: 'green',
+            lightLabel: 'ΠΡΑΣΙΝΟ',
+            lightColor: '#34d399',
+            boxCls: 'bg-emerald-50 border-emerald-300 text-emerald-950',
+            btnCls: 'bg-emerald-600 text-white border-emerald-800',
+            text: 'Ελεύθερη διάβαση (98%). Το micro:bit δείχνει ✓ — ασφαλής διέλευση.'
+          },
+          empty: {
+            key: 'empty',
+            title: 'Όχημα / Κίνδυνος στη διάβαση (96%)',
+            light: 'red',
+            lightLabel: 'ΚΟΚΚΙΝΟ',
+            lightColor: '#fb7185',
+            boxCls: 'bg-rose-50 border-rose-300 text-rose-950',
+            btnCls: 'bg-rose-600 text-white border-rose-800',
+            text: 'Όχημα / Κίνδυνος στη διάβαση (96%). Το micro:bit δείχνει X — ΣΤΟΠ! Επίλεξε άλλη διάβαση.'
+          },
+          shadow: {
+            key: 'shadow',
+            title: 'Σκιά / Εμπόδιο στη διάβαση (54%)',
+            light: 'amber',
+            lightLabel: 'ΠΟΡΤΟΚΑΛΙ',
+            lightColor: '#fbbf24',
+            boxCls: 'bg-amber-50 border-amber-300 text-amber-950',
+            btnCls: 'bg-amber-500 text-white border-amber-700',
+            text: 'Σκιά / Εμπόδιο στη διάβαση (54%). Το micro:bit δείχνει ! — κάνε Παύση/Έλεγχος πριν περάσεις.'
+          }
+        };
+
+        const CROSSWALK_KEYS = ['2,1', '2,3', '1,2', '3,2'];
+
+        const MISSIONS = [
+          {
+            id: 'm1',
+            tab: 'Αποστολή 1',
+            title: 'Αποστολή 1: Πράσινη Διάβαση',
+            desc: 'Ξεκίνα από το Σπίτι (0,0) και φτάσε στο Σχολείο (4,4) περνώντας από Ελεύθερη διάβαση με ΠΡΑΣΙΝΟ φανάρι.',
+            start: { x: 0, y: 0, dir: 1 },
+            goal: { x: 4, y: 4, name: 'Σχολείο' },
+            lights: { '2,1': 'pedestrian', '2,3': 'pedestrian', '1,2': 'pedestrian', '3,2': 'pedestrian' },
+            activeCrosswalk: '2,1',
+            requirePauseOnAmber: false
+          },
+          {
+            id: 'm2',
+            tab: 'Αποστολή 2',
+            title: 'Αποστολή 2: Πορτοκαλί / Σκιά-Εμπόδιο',
+            desc: 'Η διάβαση (1,2) έχει ΠΟΡΤΟΚΑΛΙ φανάρι (Σκιά / Εμπόδιο). Κάνε «Παύση/Έλεγχος ⏸» πριν περάσεις και φτάσε στο Πάρκο (0,4).',
+            start: { x: 0, y: 0, dir: 2 },
+            goal: { x: 0, y: 4, name: 'Πάρκο' },
+            lights: { '2,1': 'pedestrian', '2,3': 'pedestrian', '1,2': 'shadow', '3,2': 'pedestrian' },
+            activeCrosswalk: '1,2',
+            requirePauseOnAmber: true
+          },
+          {
+            id: 'm3',
+            tab: 'Αποστολή 3',
+            title: 'Αποστολή 3: Κόκκινη Διάβαση & Εναλλακτική',
+            desc: 'Η διάβαση (1,2) είναι ΚΟΚΚΙΝΗ. Οι (2,3) και (3,2) είναι ΠΡΑΣΙΝΕΣ και η (2,1) ΠΟΡΤΟΚΑΛΙ (με Παύση/Έλεγχο). Φτάσε στον Φούρνο (4,0)!',
+            start: { x: 0, y: 0, dir: 1 },
+            goal: { x: 4, y: 0, name: 'Φούρνος' },
+            lights: { '1,2': 'empty', '2,3': 'pedestrian', '3,2': 'pedestrian', '2,1': 'shadow' },
+            activeCrosswalk: '1,2',
+            requirePauseOnAmber: true
+          },
+          {
+            id: 'free',
+            tab: 'Ελεύθερη Περιήγηση',
+            title: 'Ελεύθερη Περιήγηση',
+            desc: 'Κάνε κλικ σε οποιαδήποτε διάβαση στον χάρτη και άλλαξε την κατάσταση της ΤΝ για να δοκιμάσεις το micro:bit.',
+            start: { x: 0, y: 0, dir: 1 },
+            goal: null,
+            lights: { '2,1': 'pedestrian', '2,3': 'pedestrian', '1,2': 'shadow', '3,2': 'empty' },
+            activeCrosswalk: '1,2',
+            requirePauseOnAmber: false
+          }
+        ];
+
+        function decoSvg(kind) {
+          if (kind === 'tree') return '<svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="28" y="38" width="8" height="18" rx="2" fill="#92400e"/><circle cx="32" cy="26" r="15" fill="#22c55e" stroke="#15803d" stroke-width="2"/></svg>';
+          if (kind === 'house') return '<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><polygon points="8,30 32,10 56,30" fill="#ef4444"/><rect x="14" y="30" width="36" height="24" rx="2" fill="#fde68a" stroke="#b45309" stroke-width="2"/><rect x="27" y="38" width="10" height="16" fill="#92400e"/></svg>';
+          if (kind === 'bakery') return '<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="10" y="24" width="44" height="30" rx="3" fill="#fed7aa" stroke="#c2410c" stroke-width="2"/><rect x="8" y="16" width="48" height="10" rx="3" fill="#f97316"/></svg>';
+          if (kind === 'school') return '<svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect x="8" y="26" width="48" height="28" rx="2" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/><polygon points="6,26 32,12 58,26" fill="#1e40af"/></svg>';
+          if (kind === 'flowers') return '<svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><circle cx="22" cy="34" r="7" fill="#f472b6"/><circle cx="42" cy="28" r="7" fill="#a78bfa"/></svg>';
+          if (kind === 'building') return '<svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><rect x="16" y="14" width="32" height="40" rx="3" fill="#cbd5e1" stroke="#475569" stroke-width="2"/></svg>';
+          return '';
+        }
+
+        function createHeroSvg(heroType, angle, showArrow = true) {
+          const isGirl = heroType === 'girl';
+          const shirtColor = isGirl ? '#0d9488' : '#2563eb';
+          const shirtStroke = isGirl ? '#115e59' : '#1e3a8a';
+          const pantsColor = isGirl ? '#7c3aed' : '#334155';
+          const hairSvg = isGirl
+            ? '<path d="M34,34 C34,17 66,17 66,34 C66,42 62,46 58,46 C59,38 56,28 50,28 C44,28 41,38 42,46 C38,46 34,42 34,34 Z" fill="#78350f"/>'
+            : '<path d="M35,32 C35,18 65,18 65,32 C61,26 39,26 35,32 Z" fill="#b45309"/>';
+          const arrowSvg = showArrow
+            ? `<g transform="translate(50,50) rotate(${angle}) translate(-50,-50)"><circle cx="50" cy="50" r="46" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4"/><polygon points="50,0 38,14 62,14" fill="#2563eb" stroke="#fff" stroke-width="1.8"/></g>`
+            : '';
+
+          return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-label="${HERO_PROFILES[heroType].name}">
+            ${arrowSvg}
+            <rect x="39" y="64" width="9" height="22" rx="3.5" fill="${pantsColor}"/>
+            <rect x="52" y="64" width="9" height="22" rx="3.5" fill="${pantsColor}"/>
+            <rect x="36" y="43" width="28" height="23" rx="6" fill="${shirtColor}" stroke="${shirtStroke}" stroke-width="1.8"/>
+            <circle cx="50" cy="31" r="12.5" fill="#fde68a" stroke="#b45309" stroke-width="1.6"/>
+            ${hairSvg}
+            <circle cx="45.5" cy="31" r="1.7" fill="#0f172a"/>
+            <circle cx="54.5" cy="31" r="1.7" fill="#0f172a"/>
+            <path d="M45.5,36 Q50,40.5 54.5,36" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>`;
+        }
+
+        function buildUrbanGrid() {
+          const crosswalkSet = new Set(CROSSWALK_KEYS);
+          const special = {
+            '0,0': { type: 'landmark', label: 'Σπίτι', short: 'Σπίτι', deco: 'house' },
+            '4,0': { type: 'landmark', label: 'Φούρνος', short: 'Φούρνος', deco: 'bakery' },
+            '0,4': { type: 'park', label: 'Πάρκο', short: 'Πάρκο', deco: 'tree' },
+            '4,4': { type: 'landmark', label: 'Σχολείο', short: 'Σχολείο', deco: 'school' }
+          };
+
+          const grid = [];
+          for (let y = 0; y < 5; y++) {
+            const row = [];
+            for (let x = 0; x < 5; x++) {
+              const key = `${x},${y}`;
+              if (x === 2 && y === 2) {
+                row.push({ x, y, type: 'intersection', label: 'Διασταύρωση', short: 'Κόμβος' });
+              } else if (crosswalkSet.has(key)) {
+                row.push({ x, y, type: 'crosswalk', orient: x === 2 ? 'crosswalk-v' : 'crosswalk-h', label: 'Διάβαση', short: 'Διάβαση' });
+              } else if (x === 2 || y === 2) {
+                row.push({ x, y, type: 'road', roadH: y === 2, roadV: x === 2, label: 'Δρόμος', short: 'Δρόμος' });
+              } else if (special[key]) {
+                row.push({ x, y, ...special[key] });
+              } else {
+                row.push({ x, y, type: 'sidewalk', label: 'Πεζοδρόμιο', short: '', deco: '' });
+              }
+            }
+            grid.push(row);
+          }
+          return grid;
+        }
+
+        const state = {
+          grid: buildUrbanGrid(),
+          hero: 'boy',
+          missionIndex: 0,
+          crosswalkAi: { ...MISSIONS[0].lights },
+          activeCrosswalk: MISSIONS[0].activeCrosswalk,
+          bot: { ...MISSIONS[0].start },
+          queue: [],
+          stepIndex: 0,
+          isRunning: false,
+          activeCommandIndex: -1,
+          pausedBeforeCurrentStep: false,
+          amberPassedWithoutPause: false,
+          soundEnabled: true,
+          speechEnabled: true,
+          audioCtx: null
+        };
+
+        const $ = (id) => document.getElementById(id);
+        const dom = {
+          btnSoundToggle: $('btnSoundToggle'),
+          btnSpeakToggle: $('btnSpeakToggle'),
+          btnSpeakNow: $('btnSpeakNow'),
+          btnDownloadHtml: $('btnDownloadHtml'),
+          heroGridName: $('heroGridName'),
+          posLabel: $('posLabel'),
+          dirLabel: $('dirLabel'),
+          btnReset: $('btnReset'),
+          cityGrid: $('cityGrid'),
+          statusBanner: $('statusBanner'),
+          stopBadge: $('stopBadge'),
+          statusIcon: $('statusIcon'),
+          statusText: $('statusText'),
+          avatarBoyPreview: $('avatarBoyPreview'),
+          avatarGirlPreview: $('avatarGirlPreview'),
+          missionHeroBadge: $('missionHeroBadge'),
+          missionTitle: $('missionTitle'),
+          missionButtons: $('missionButtons'),
+          missionDesc: $('missionDesc'),
+          activeCrosswalkLabel: $('activeCrosswalkLabel'),
+          microbitMatrix: $('microbitMatrix'),
+          lightRed: $('lightRed'),
+          lightAmber: $('lightAmber'),
+          lightGreen: $('lightGreen'),
+          trafficStateText: $('trafficStateText'),
+          aiExplanationBox: $('aiExplanationBox'),
+          queueCount: $('queueCount'),
+          btnRunStep: $('btnRunStep'),
+          btnRunAll: $('btnRunAll'),
+          btnClear: $('btnClear'),
+          commandQueue: $('commandQueue')
+        };
+
+        function playTone(freq, duration, wave = 'sine', delay = 0) {
+          if (!state.soundEnabled) return;
+          try {
+            if (!state.audioCtx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              state.audioCtx = new AudioCtx();
+            }
+            if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+            const now = state.audioCtx.currentTime + delay;
+            const osc = state.audioCtx.createOscillator();
+            const gain = state.audioCtx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(state.audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (_) {}
+        }
+
+        let lastSpokenText = '';
+        function speakGreek(text, force = false) {
+          const clean = (text || '').replace(/🛑|⚠️|🎉|💡|⏸|↺|↻|↑/g, '').trim();
+          if (!clean) return;
+          lastSpokenText = clean;
+          if (!force && !state.speechEnabled) return;
+          try {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(clean);
+            utter.lang = 'el-GR';
+            utter.rate = 0.96;
+            utter.pitch = 1.05;
+            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            const elVoice = voices.find(v => (v.lang || '').toLowerCase().startsWith('el'));
+            if (elVoice) utter.voice = elVoice;
+            window.speechSynthesis.speak(utter);
+          } catch (_) {}
+        }
+
+        function setStatus(type, msg, showStop = false) {
+          dom.stopBadge.classList.toggle('hidden', !showStop);
+          dom.statusIcon.classList.toggle('hidden', showStop);
+          if (type === 'stop') {
+            dom.statusBanner.className = 'mt-3 rounded-2xl p-3.5 bg-rose-700 text-white border-2 border-rose-950 flex items-center gap-3 shadow';
+          } else if (type === 'warning') {
+            dom.statusBanner.className = 'mt-3 rounded-2xl p-3.5 bg-amber-950 text-amber-100 border-2 border-amber-500 flex items-center gap-3';
+            dom.statusIcon.textContent = '⚠️';
+          } else if (type === 'success') {
+            dom.statusBanner.className = 'mt-3 rounded-2xl p-3.5 bg-emerald-900 text-emerald-50 border-2 border-emerald-400 flex items-center gap-3';
+            dom.statusIcon.textContent = '🎉';
+          } else {
+            dom.statusBanner.className = 'mt-3 rounded-2xl p-3.5 bg-slate-900 text-white border-2 border-slate-700 flex items-center gap-3';
+            dom.statusIcon.textContent = '💡';
+          }
+          dom.statusText.textContent = msg;
+          speakGreek(msg, false);
+        }
+
+        const currentMission = () => MISSIONS[state.missionIndex];
+        const currentHero = () => HERO_PROFILES[state.hero];
+
+        function resetBotState(clearQueue = false) {
+          const m = currentMission();
+          state.bot = { x: m.start.x, y: m.start.y, dir: m.start.dir };
+          state.stepIndex = 0;
+          state.isRunning = false;
+          state.activeCommandIndex = -1;
+          state.pausedBeforeCurrentStep = false;
+          state.amberPassedWithoutPause = false;
+          if (clearQueue) state.queue = [];
+        }
+
+        function renderHeroSelector() {
+          dom.avatarBoyPreview.innerHTML = createHeroSvg('boy', 0, false);
+          dom.avatarGirlPreview.innerHTML = createHeroSvg('girl', 0, false);
+          document.querySelectorAll('[data-hero]').forEach((btn) => {
+            const active = btn.getAttribute('data-hero') === state.hero;
+            btn.disabled = state.isRunning;
+            btn.className = 'btn-3d p-2.5 rounded-xl border-2 flex items-center gap-3 text-left ' +
+              (active ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100');
+          });
+        }
+
+        function renderMissions() {
+          const active = currentMission();
+          dom.missionHeroBadge.textContent = currentHero().firstName;
+          dom.missionTitle.textContent = active.title;
+          dom.missionDesc.textContent = active.desc;
+          dom.missionButtons.innerHTML = '';
+
+          MISSIONS.forEach((m, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.disabled = state.isRunning;
+            btn.className = 'btn-3d px-2.5 py-1.5 rounded-xl text-xs font-extrabold border-2 ' +
+              (idx === state.missionIndex ? 'bg-blue-700 text-white border-blue-900' : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100');
+            btn.textContent = m.tab;
+            btn.addEventListener('click', () => {
+              if (state.isRunning) return;
+              state.missionIndex = idx;
+              state.crosswalkAi = { ...m.lights };
+              state.activeCrosswalk = m.activeCrosswalk;
+              resetBotState(false);
+              setStatus('info', `${m.title}. ${m.desc}`);
+              renderAll();
+            });
+            dom.missionButtons.appendChild(btn);
+          });
+        }
+
+        function renderAiPanel(overrideLight = null) {
+          const aiKey = state.crosswalkAi[state.activeCrosswalk] || 'pedestrian';
+          const sc = AI_SCENARIOS[aiKey];
+          const light = overrideLight || sc.light;
+          dom.activeCrosswalkLabel.textContent = `(${state.activeCrosswalk})`;
+
+          const pattern = MICROBIT_PATTERNS[light];
+          dom.microbitMatrix.innerHTML = '';
+          for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 5; c++) {
+              const dot = document.createElement('span');
+              dot.className = 'led-dot' + (pattern[r][c] ? ` led-${light}` : '');
+              dom.microbitMatrix.appendChild(dot);
+            }
+          }
+
+          dom.lightRed.style.background = light === 'red' ? '#f43f5e' : '#3b0a14';
+          dom.lightRed.style.boxShadow = light === 'red' ? '0 0 8px #f43f5e' : 'none';
+          dom.lightAmber.style.background = light === 'amber' ? '#fbbf24' : '#422006';
+          dom.lightAmber.style.boxShadow = light === 'amber' ? '0 0 8px #fbbf24' : 'none';
+          dom.lightGreen.style.background = light === 'green' ? '#34d399' : '#064e3b';
+          dom.lightGreen.style.boxShadow = light === 'green' ? '0 0 8px #34d399' : 'none';
+
+          dom.trafficStateText.textContent = overrideLight === 'red' ? 'ΣΤΟΠ' : sc.lightLabel;
+          dom.trafficStateText.style.color = overrideLight === 'red' ? '#fb7185' : sc.lightColor;
+
+          dom.aiExplanationBox.className = 'rounded-xl p-2.5 text-xs font-semibold border ' + sc.boxCls;
+          dom.aiExplanationBox.textContent = sc.text;
+
+          document.querySelectorAll('[data-ai]').forEach((btn) => {
+            const key = btn.getAttribute('data-ai');
+            btn.disabled = state.isRunning;
+            btn.className = 'btn-3d p-2.5 rounded-xl border-2 text-left text-xs font-extrabold ' +
+              (key === aiKey ? AI_SCENARIOS[key].btnCls : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100');
+          });
+        }
+
+        function renderGrid() {
+          const dirObj = DIRECTIONS[state.bot.dir];
+          dom.heroGridName.textContent = currentHero().firstName;
+          dom.posLabel.textContent = `(${state.bot.x}, ${state.bot.y})`;
+          dom.dirLabel.textContent = dirObj.label;
+          dom.cityGrid.innerHTML = '';
+
+          for (let y = 0; y < 5; y++) {
+            for (let x = 0; x < 5; x++) {
+              const tile = state.grid[y][x];
+              const key = `${x},${y}`;
+              const cell = document.createElement('div');
+              const classes = ['city-tile'];
+
+              if (tile.type === 'intersection') classes.push('tile-intersection');
+              else if (tile.type === 'crosswalk') {
+                classes.push('tile-crosswalk', tile.orient);
+                if (state.crosswalkAi[key] === 'shadow') classes.push('tile-shadow-overlay');
+                if (state.activeCrosswalk === key) classes.push('tile-selected-ring');
+                cell.style.cursor = 'pointer';
+                cell.addEventListener('click', () => {
+                  state.activeCrosswalk = key;
+                  playTone(620, 0.05, 'sine');
+                  renderAiPanel();
+                  renderGrid();
+                });
+              } else if (tile.type === 'road') {
+                classes.push('tile-road');
+                if (tile.roadH) classes.push('tile-road-h');
+                if (tile.roadV) classes.push('tile-road-v');
+              } else if (tile.type === 'park') classes.push('tile-park');
+              else if (tile.type === 'landmark') classes.push('tile-landmark');
+              else classes.push('tile-sidewalk');
+
+              cell.className = classes.join(' ');
+              cell.setAttribute('role', 'gridcell');
+
+              const coord = document.createElement('span');
+              coord.className = 'absolute top-0.5 left-1 text-[9px] font-bold opacity-75 ' +
+                (tile.type === 'road' || tile.type === 'crosswalk' || tile.type === 'intersection' ? 'text-slate-200' : 'text-slate-600');
+              coord.textContent = `${x},${y}`;
+              cell.appendChild(coord);
+
+              if (state.bot.x === x && state.bot.y === y) {
+                const heroWrap = document.createElement('div');
+                heroWrap.className = 'relative z-20 w-[86%] h-[86%] flex items-center justify-center drop-shadow-md';
+                heroWrap.innerHTML = createHeroSvg(state.hero, dirObj.angle, true);
+                cell.appendChild(heroWrap);
+              } else if (tile.type === 'crosswalk') {
+                const sc = AI_SCENARIOS[state.crosswalkAi[key] || 'pedestrian'];
+                const dot = sc.light === 'green' ? '🟢' : sc.light === 'amber' ? '🟠' : '🔴';
+                const sig = document.createElement('div');
+                sig.className = 'mini-signal relative z-10 mb-0.5';
+                sig.innerHTML = `<span class="mini-bulb ${sc.light === 'red' ? 'on-red' : ''}"></span><span class="mini-bulb ${sc.light === 'amber' ? 'on-amber' : ''}"></span><span class="mini-bulb ${sc.light === 'green' ? 'on-green' : ''}"></span>`;
+                cell.appendChild(sig);
+                const badge = document.createElement('span');
+                badge.className = 'relative z-10 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[9px] font-extrabold shadow';
+                badge.textContent = `${dot} Διάβαση`;
+                cell.appendChild(badge);
+              } else if (tile.type === 'intersection') {
+                const junctionAi = state.crosswalkAi[state.activeCrosswalk] || 'pedestrian';
+                const junctionLight = AI_SCENARIOS[junctionAi].light;
+                const sig = document.createElement('div');
+                sig.className = 'mini-signal relative z-10 mb-0.5';
+                sig.innerHTML = `<span class="mini-bulb ${junctionLight === 'red' ? 'on-red' : ''}"></span><span class="mini-bulb ${junctionLight === 'amber' ? 'on-amber' : ''}"></span><span class="mini-bulb ${junctionLight === 'green' ? 'on-green' : ''}"></span>`;
+                cell.appendChild(sig);
+                const badge = document.createElement('span');
+                badge.className = 'relative z-10 px-1.5 py-0.5 rounded bg-slate-900/90 text-amber-300 text-[10px] font-extrabold shadow';
+                badge.textContent = '🚦 Κόμβος';
+              } else if (tile.type === 'sidewalk') {
+                // Καθαρό γκρι πλακίδιο πεζοδρομίου χωρίς εικονίδια ή ετικέτες
+              } else {
+                if (tile.deco) {
+                  const wrap = document.createElement('div');
+                  wrap.innerHTML = decoSvg(tile.deco);
+                  cell.appendChild(wrap);
+                }
+                if (tile.short) {
+                  const badge = document.createElement('span');
+                  badge.className = 'relative z-10 px-1.5 py-0.5 rounded bg-white/95 text-slate-900 text-[10px] font-black shadow-sm';
+                  badge.textContent = tile.short;
+                  cell.appendChild(badge);
+                }
+              }
+
+              dom.cityGrid.appendChild(cell);
+            }
+          }
+        }
+
+        function renderQueue() {
+          dom.queueCount.textContent = String(state.queue.length);
+          dom.commandQueue.innerHTML = '';
+
+          if (state.queue.length === 0) {
+            dom.commandQueue.innerHTML = '<span class="text-xs text-slate-400 italic">Η ουρά εντολών είναι άδεια.</span>';
+          } else {
+            state.queue.forEach((cmd, idx) => {
+              const meta = COMMAND_META[cmd];
+              const chip = document.createElement('button');
+              chip.type = 'button';
+              chip.disabled = state.isRunning;
+              chip.className = `px-2 py-1 rounded-lg border text-[11px] font-extrabold inline-flex items-center gap-1 ${meta.cls}` +
+                (state.activeCommandIndex === idx ? ' ring-2 ring-blue-600 scale-105' : '');
+              chip.textContent = `${idx + 1}. ${meta.icon} ${meta.label}`;
+              chip.addEventListener('click', () => {
+                if (state.isRunning) return;
+                state.queue.splice(idx, 1);
+                state.stepIndex = Math.min(state.stepIndex, state.queue.length);
+                playTone(400, 0.05, 'sine');
+                renderQueue();
+              });
+              dom.commandQueue.appendChild(chip);
+            });
+          }
+
+          document.querySelectorAll('[data-cmd]').forEach((b) => {
+            b.disabled = state.isRunning || state.queue.length >= 20;
+          });
+          dom.btnRunStep.disabled = state.isRunning || state.queue.length === 0 || state.stepIndex >= state.queue.length;
+          dom.btnRunAll.disabled = state.isRunning || state.queue.length === 0;
+          dom.btnClear.disabled = state.isRunning || state.queue.length === 0;
+          dom.btnReset.disabled = state.isRunning;
+        }
+
+        function executeSingleCommand(cmd) {
+          const dirObj = DIRECTIONS[state.bot.dir];
+          const hero = currentHero();
+
+          if (cmd === 'left') {
+            state.bot.dir = (state.bot.dir + 3) % 4;
+            state.pausedBeforeCurrentStep = false;
+            playTone(520, 0.06, 'sine');
+            setStatus('info', `Στροφή Αριστερά ↺ — ${hero.firstName} κοιτάζει ${DIRECTIONS[state.bot.dir].label}.`);
+            return { ok: true, forceRed: false };
+          }
+          if (cmd === 'right') {
+            state.bot.dir = (state.bot.dir + 1) % 4;
+            state.pausedBeforeCurrentStep = false;
+            playTone(600, 0.06, 'sine');
+            setStatus('info', `Στροφή Δεξιά ↻ — ${hero.firstName} κοιτάζει ${DIRECTIONS[state.bot.dir].label}.`);
+            return { ok: true, forceRed: false };
+          }
+          if (cmd === 'pause') {
+            state.pausedBeforeCurrentStep = true;
+            playTone(784, 0.08, 'triangle', 0);
+            playTone(987, 0.1, 'triangle', 0.09);
+            setStatus('info', 'Παύση / Έλεγχος ⏸: Ελέγξαμε την εικόνα της ΤΝ και τον δρόμο.');
+            return { ok: true, forceRed: false };
+          }
+
+          const nx = state.bot.x + dirObj.dx;
+          const ny = state.bot.y + dirObj.dy;
+          if (nx < 0 || nx > 4 || ny < 0 || ny > 4) {
+            playTone(250, 0.12, 'sine');
+            setStatus('warning', 'Όριο πλέγματος 5×5! Δοκίμασε στροφή.');
+            return { ok: true, forceRed: false };
+          }
+
+          const target = state.grid[ny][nx];
+          const key = `${nx},${ny}`;
+
+          // Κανόνας δρόμου: απαγορεύεται η διέλευση από απλό δρόμο (εκτός διάβασης)
+          if (target.type === 'road') {
+            playTone(200, 0.22, 'sawtooth');
+            setStatus('stop', '🛑 ΣΤΟΠ! Δεν περνάμε από τον δρόμο! Πρέπει να βρούμε τη σωστή διάβαση.', true);
+            return { ok: false, forceRed: true };
+          }
+
+          if (target.type === 'crosswalk') {
+            state.activeCrosswalk = key;
+            const aiKey = state.crosswalkAi[key] || 'pedestrian';
+            const sc = AI_SCENARIOS[aiKey];
+
+            if (sc.light === 'red') {
+              playTone(200, 0.18, 'sawtooth');
+              setStatus('stop', `Κόκκινο φανάρι στη διάβαση (${nx}, ${ny})! Επίλεξε άλλη διάβαση.`, true);
+              return { ok: false, forceRed: true };
+            }
+
+            if (sc.light === 'amber') {
+              state.bot.x = nx;
+              state.bot.y = ny;
+              if (!state.pausedBeforeCurrentStep) {
+                state.amberPassedWithoutPause = true;
+                playTone(300, 0.14, 'triangle');
+                setStatus('warning', `Πορτοκαλί διάβαση (${nx}, ${ny}): χρειάζεται «Παύση/Έλεγχος ⏸» πριν περάσεις!`);
+              } else {
+                playTone(720, 0.08, 'triangle');
+                setStatus('info', `Έγινε Παύση/Έλεγχος και ασφαλής διέλευση από τη διάβαση (${nx}, ${ny}).`);
+              }
+              state.pausedBeforeCurrentStep = false;
+              return { ok: true, forceRed: false };
+            }
+
+            state.bot.x = nx;
+            state.bot.y = ny;
+            state.pausedBeforeCurrentStep = false;
+            playTone(784, 0.08, 'triangle');
+            setStatus('info', `Ασφαλής διέλευση από τη διάβαση (${nx}, ${ny}).`);
+            return { ok: true, forceRed: false };
+          }
+
+          state.bot.x = nx;
+          state.bot.y = ny;
+          state.pausedBeforeCurrentStep = false;
+          playTone(650, 0.05, 'sine');
+          setStatus('info', `${hero.firstName} στο (${nx}, ${ny}) — ${target.label}.`);
+          return { ok: true, forceRed: false };
+        }
+
+        function evaluateMission() {
+          const m = currentMission();
+          const hero = currentHero();
+          if (!m.goal) return;
+          if (state.bot.x === m.goal.x && state.bot.y === m.goal.y) {
+            if (state.amberPassedWithoutPause && m.requirePauseOnAmber) {
+              setStatus('warning', `Έφτασες στο ${m.goal.name}, αλλά χωρίς «Παύση/Έλεγχος ⏸» στο πορτοκαλί.`);
+            } else {
+              playTone(523, 0.1, 'triangle', 0);
+              playTone(659, 0.1, 'triangle', 0.11);
+              playTone(784, 0.18, 'triangle', 0.22);
+              setStatus('success', `Μπράβο! Οδήγησες ${hero.shortName} με ασφάλεια στο ${m.goal.name}!`);
+            }
+          }
+        }
+
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+        async function runAll() {
+          if (state.isRunning || state.queue.length === 0) return;
+          resetBotState(false);
+          state.isRunning = true;
+          renderAll();
+
+          for (let i = 0; i < state.queue.length; i++) {
+            state.activeCommandIndex = i;
+            state.stepIndex = i + 1;
+            const res = executeSingleCommand(state.queue[i]);
+            renderAiPanel(res.forceRed ? 'red' : null);
+            renderGrid();
+            renderQueue();
+            if (!res.ok) {
+              state.isRunning = false;
+              state.activeCommandIndex = -1;
+              renderAll();
+              return;
+            }
+            await wait(480);
+          }
+
+          state.isRunning = false;
+          state.activeCommandIndex = -1;
+          renderAll();
+          evaluateMission();
+        }
+
+        function runStep() {
+          if (state.isRunning || state.queue.length === 0 || state.stepIndex >= state.queue.length) return;
+          if (state.stepIndex === 0) resetBotState(false);
+          state.activeCommandIndex = state.stepIndex;
+          const res = executeSingleCommand(state.queue[state.stepIndex]);
+          state.stepIndex += 1;
+          renderMissions();
+          renderHeroSelector();
+          renderAiPanel(res.forceRed ? 'red' : null);
+          renderGrid();
+          renderQueue();
+          if (!res.ok) {
+            state.activeCommandIndex = -1;
+            renderQueue();
+            return;
+          }
+          if (state.stepIndex >= state.queue.length) {
+            state.activeCommandIndex = -1;
+            renderQueue();
+            evaluateMission();
+          }
+        }
+
+        function renderAll() {
+          renderHeroSelector();
+          renderMissions();
+          renderAiPanel();
+          renderGrid();
+          renderQueue();
+        }
+
+        document.querySelectorAll('[data-hero]').forEach((b) => {
+          b.addEventListener('click', () => {
+            if (state.isRunning) return;
+            state.hero = b.getAttribute('data-hero');
+            playTone(720, 0.06, 'triangle');
+            setStatus('info', `Επιλέχθηκε: ${currentHero().name}.`);
+            renderAll();
+          });
+        });
+
+        document.querySelectorAll('[data-ai]').forEach((b) => {
+          b.addEventListener('click', () => {
+            if (state.isRunning) return;
+            const key = b.getAttribute('data-ai');
+            state.crosswalkAi[state.activeCrosswalk] = key;
+            playTone(680, 0.06, 'triangle');
+            setStatus('info', `Διάβαση (${state.activeCrosswalk}): ${AI_SCENARIOS[key].title}.`);
+            renderAiPanel();
+            renderGrid();
+          });
+        });
+
+        document.querySelectorAll('[data-cmd]').forEach((b) => {
+          b.addEventListener('click', () => {
+            if (state.isRunning || state.queue.length >= 20) return;
+            state.queue.push(b.getAttribute('data-cmd'));
+            playTone(480, 0.05, 'sine');
+            renderQueue();
+          });
+        });
+
+        dom.btnRunStep.addEventListener('click', runStep);
+        dom.btnRunAll.addEventListener('click', runAll);
+        dom.btnClear.addEventListener('click', () => {
+          if (state.isRunning) return;
+          state.queue = [];
+          state.stepIndex = 0;
+          state.activeCommandIndex = -1;
+          playTone(340, 0.05, 'sine');
+          setStatus('info', 'Η ουρά εντολών καθαρίστηκε.');
+          renderQueue();
+        });
+        dom.btnReset.addEventListener('click', () => {
+          if (state.isRunning) return;
+          resetBotState(false);
+          playTone(580, 0.06, 'triangle');
+          setStatus('info', `${currentHero().firstName} επέστρεψε στην αφετηρία.`);
+          renderAll();
+        });
+        dom.btnSoundToggle.addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          dom.btnSoundToggle.setAttribute('aria-pressed', String(state.soundEnabled));
+          dom.btnSoundToggle.textContent = state.soundEnabled ? '🔊 Ήχος: Ενεργός' : '🔇 Ήχος: Σίγαση';
+        });
+        dom.btnSpeakToggle.addEventListener('click', () => {
+          state.speechEnabled = !state.speechEnabled;
+          dom.btnSpeakToggle.setAttribute('aria-pressed', String(state.speechEnabled));
+          dom.btnSpeakToggle.textContent = state.speechEnabled ? '🗣️ Εκφώνηση: Ενεργή' : '🤐 Εκφώνηση: Ανενεργή';
+          if (!state.speechEnabled && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        });
+        dom.btnSpeakNow.addEventListener('click', () => {
+          if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+            window.speechSynthesis.cancel();
+            dom.btnSpeakNow.textContent = '▶ Άκουσε';
+            return;
+          }
+          const active = currentMission();
+          const currentMsg = (dom.statusText && dom.statusText.textContent) || '';
+          const pageTitle = document.title || 'Έξυπνες Διαβάσεις και Φανάρια';
+          const toRead = `${active.title}. ${active.desc} ${currentMsg || lastSpokenText || pageTitle}`;
+          speakGreek(toRead, true);
+        });
+        dom.btnDownloadHtml.addEventListener('click', () => {
+          const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'index.html';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setStatus('success', 'Το αρχείο index.html κατέβηκε επιτυχώς.');
+        });
+
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        const banner = document.getElementById('statusBanner');
+        const txt = document.getElementById('statusText');
+        if (banner && txt) {
+          banner.className = 'mt-3 rounded-2xl p-3.5 bg-rose-900 text-white border-2 border-rose-500 flex items-center gap-3';
+          txt.textContent = 'Σφάλμα φόρτωσης προσομοιωτή. Ανανεώστε τη σελίδα.';
+        }
+      }
+    });
+  </script>
+
+</body></html>
